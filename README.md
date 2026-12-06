@@ -1,6 +1,6 @@
 # Series Split
 
-A calibre plugin that tidies a series as a book is added.
+A calibre plugin that copies the volume out of a series as a book is added, without changing the series.
 
 It reads a series like:
 
@@ -10,13 +10,14 @@ and stores:
 
 | Field | Value |
 | --- | --- |
-| Series | Absolute Superman |
-| Series index | 5 |
+| Series | Absolute Superman (2025) (left as it arrived) |
 | Volume (`#volume`) | 2025 |
 
-Calibre already turns a trailing `[5]` into the series index when the series is set, so in practice the plugin mostly takes the volume out of the parentheses and tidies the name.
+A trailing `[5]` is left to calibre, which already stores it as the series index.
 
-The parentheses hold the volume, the brackets hold the series number. Books whose series doesn't have that shape are not touched.
+
+
+The parentheses hold the volume. Books whose series doesn't have that shape are not touched.
 
 ## Install
 
@@ -45,6 +46,7 @@ Every book the plugin looks at gets a line in `series-split.log`, in the calibre
 - Only one shape: `name (volume)`, with ` [series number]` optional. A series with text inside the parentheses is left alone.
 - It runs on add only, from the calibre program. `calibredb add` does not run file type plugins.
 - For books already in the library, use the bulk Search & replace rule.
+
 
 
 

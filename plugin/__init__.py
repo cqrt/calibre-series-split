@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 
 # A calibre file type plugin that reads a series such as
-# "Absolute Superman (2025)" or "Absolute Superman (2025) [5]" as it is
-# imported and splits it into:
+# "Absolute Superman (2025)" as it is imported, copies the number in the
+# parentheses into a custom column, and leaves the series exactly as it was:
 #
-#   series        Absolute Superman
-#   series index  5, when the brackets are there
-#   #volume       2025
+#   series    Absolute Superman (2025)
+#   #volume   2025
 #
-# The parentheses hold the volume. The square brackets, when present, hold
-# the series number. Anything that doesn't match is left alone.
+# A number in square brackets is left for calibre, which already turns it into
+# the series index. Anything that doesn't match is left alone.
 
 import os
 import re
@@ -32,13 +31,12 @@ SPLIT = re.compile(
 class SeriesSplit(FileTypePlugin):
     name = 'Series Split'
     description = (
-        'Splits a series like "Absolute Superman (2025)" on import: the '
-        'volume in the parentheses goes to the Volume column, a number in '
-        'square brackets becomes the series index, and the series name is '
-        'left without them.'
+        'Copies the volume from a series like "Absolute Superman (2025)" into '
+        'the Volume column on import, leaving the series name as it is. A '
+        'number in square brackets becomes the series index.'
     )
     author = 'Matt Mckenzie'
-    version = (1, 0, 1)
+    version = (1, 0, 2)
     minimum_calibre_version = (6, 0, 0)
 
     # Run for every format that is added.
@@ -79,15 +77,9 @@ class SeriesSplit(FileTypePlugin):
         elif datatype == 'float':
             value = float(value)
 
-        mi.series = found.group('series').strip()
-        if found.group('index'):
-            mi.series_index = float(found.group('index'))
         mi.set(VOLUME_COLUMN, value)
         db.set_metadata(book_id, mi, ignore_errors=True)
-        self.log(
-            f'book {book_id}: {series!r} -> series {mi.series!r}, '
-            f'index {mi.series_index}, volume {value!r}',
-        )
+        self.log(f'book {book_id}: {series!r} -> volume {value!r}')
 
     def volume_datatype(self, db):
         try:
