@@ -11,7 +11,9 @@
 # The parentheses hold the volume. The square brackets, when present, hold
 # the series number. Anything that doesn't match is left alone.
 
+import os
 import re
+import time
 
 from calibre.customize import FileTypePlugin
 
@@ -36,7 +38,7 @@ class SeriesSplit(FileTypePlugin):
         'left without them.'
     )
     author = 'Matt Mckenzie'
-    version = (1, 0, 0)
+    version = (1, 0, 1)
     minimum_calibre_version = (6, 0, 0)
 
     # Run for every format that is added.
@@ -46,51 +48,62 @@ class SeriesSplit(FileTypePlugin):
 
     def postimport(self, book_id, book_format, db):
         try:
-            self.split(book_id, db)
+            self.split(self.database(db), book_id)
         except Exception as err:
             # A plugin must never break an import.
-            print(f'Series Split: book {book_id} was left alone: {err!r}')
+            self.log(f'book {book_id}: stopped with {err!r}')
 
-    def split(self, book_id, db):
-        if not self.has_volume_column(db):
-            return
+    def database(self, db):
+        """The modern API when one is behind the object calibre hands over.
+
+        The add job passes its library wrapper, whose metadata cache is not
+        safe to write through from a plugin. The new api beneath it is.
+        """
+        return getattr(db, 'new_api', None) or db
+
+    def split(self, db, book_id):
         mi = db.get_metadata(book_id, get_cover=False, get_user_categories=False)
-        found = SPLIT.match((mi.series or '').strip())
+        series = (mi.series or '').strip()
+        found = SPLIT.match(series)
         if found is None:
+            self.log(f'book {book_id}: series {series!r} did not match')
             return
+        datatype = self.volume_datatype(db)
+        if datatype is None:
+            self.log(f'book {book_id}: there is no {VOLUME_COLUMN} column')
+            return
+
+        value = found.group('volume')
+        if datatype == 'int':
+            value = int(float(value))
+        elif datatype == 'float':
+            value = float(value)
 
         mi.series = found.group('series').strip()
         if found.group('index'):
             mi.series_index = float(found.group('index'))
-        mi.set(VOLUME_COLUMN, self.volume_value(db, found.group('volume')))
+        mi.set(VOLUME_COLUMN, value)
         db.set_metadata(book_id, mi, ignore_errors=True)
-
-    def volume_value(self, db, raw):
-        datatype = self.volume_datatype(db)
-        if datatype == 'int':
-            return int(float(raw))
-        if datatype == 'float':
-            return float(raw)
-        return raw
-
-    def columns(self, db):
-        return getattr(db, 'field_metadata', None)
-
-    def has_volume_column(self, db):
-        columns = self.columns(db)
-        if columns is not None:
-            return VOLUME_COLUMN in columns
-        labels = getattr(db, 'custom_column_label_map', None)
-        if isinstance(labels, dict):
-            return VOLUME_COLUMN.lstrip('#') in labels
-        return False
+        self.log(
+            f'book {book_id}: {series!r} -> series {mi.series!r}, '
+            f'index {mi.series_index}, volume {value!r}',
+        )
 
     def volume_datatype(self, db):
-        columns = self.columns(db)
-        if columns is None:
-            return None
         try:
-            return columns[VOLUME_COLUMN].get('datatype')
+            return db.field_metadata[VOLUME_COLUMN].get('datatype')
         except Exception:
             return None
+
+    def log(self, message):
+        """A line in the calibre configuration folder, for when a book is missed."""
+        try:
+            from calibre.constants import config_dir
+
+            path = os.path.join(config_dir, 'series-split.log')
+            with open(path, 'a', encoding='utf-8') as log:
+                log.write(f'{time.strftime("%Y-%m-%d %H:%M:%S")} {message}\n')
+        except Exception:
+            pass
+
 
