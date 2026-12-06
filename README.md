@@ -36,10 +36,15 @@ The plugin writes to a custom column with the lookup name `#volume`. If yours is
 
 The zip is written to `dist/series-split.zip` with `__init__.py` at its root, which is what calibre expects.
 
+## When a book is missed
+
+Every book the plugin looks at gets a line in `series-split.log`, in the calibre configuration folder. On Windows that is `%APPDATA%\calibre\series-split.log`. The line says what the series looked like and what happened, or why nothing did, which is what to check if a volume doesn't arrive.
+
 ## Limits
 
 - Only one shape: `name (volume)`, with ` [series number]` optional. A series with text inside the parentheses is left alone.
 - It runs on add only, from the calibre program. `calibredb add` does not run file type plugins.
 - For books already in the library, use the bulk Search & replace rule.
+
 
 
